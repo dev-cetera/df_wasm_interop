@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.0]
+
+- build: add Linux and Windows prebuilt wasmi runtimes from the Build native runtime workflow
+
+
 ## [0.4.0]
 
 - Merge remote-tracking branch 'origin/prod'
