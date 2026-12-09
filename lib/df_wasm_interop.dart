@@ -11,8 +11,8 @@
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 //.title~
 
-/// One interface for calling Rust (or any other) functions by name, with a
-/// string in and a string out: plain-ABI `.wasm` modules on the web and on
+/// One interface for calling WebAssembly functions by name, with a string
+/// in and a string out, whatever language the module was written in: plain-ABI `.wasm` modules on the web and on
 /// every native platform (bundled wasmi interpreter, or Wasmer on request),
 /// plus the original wasm-bindgen loader for Dart and Flutter web apps.
 library;

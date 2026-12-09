@@ -9,7 +9,7 @@
 
 ## Summary
 
-**Add `df_wasm_interop` to your `pubspec.yaml` and WebAssembly works on every platform:** web, macOS, iOS, Android, Linux and Windows, with nothing to install, no Rust toolchain and no download at build time.
+**Add `df_wasm_interop` to your `pubspec.yaml` and WebAssembly works on every platform:** web, macOS, iOS, Android, Linux and Windows, with nothing to install and no download at build time.
 
 ```yaml
 dependencies:
@@ -21,9 +21,9 @@ final module = await InteropModule.loadWasm(wasmBytes);
 print(module.invoke('greet', 'Dart')); // Hello, Dart!
 ```
 
-One string-in, string-out interface (`InteropModule`) calls Rust (or any language that compiles to a plain `.wasm`) from Dart and Flutter. The same `.wasm` file runs in the browser's own engine and, natively, in the [wasmi](https://github.com/wasmi-labs/wasmi) interpreter that ships inside this package as a prebuilt library; see [Plain ABI: one .wasm everywhere](#plain-abi-one-wasm-everywhere). For heavy work on desktop you can opt into [Wasmer](https://wasmer.io) instead. The original wasm-bindgen loader still works on the web, including with the WasmGC (`--wasm`) compiler, and you can plug in your own implementation of the same interface.
+One string-in, string-out interface (`InteropModule`) calls a WebAssembly module from Dart and Flutter. The module can be written in any language that compiles to a plain `.wasm` file (Rust, C, C++, Zig and others); the package only sees the `.wasm`. The same file runs in the browser's own engine and, natively, in the [wasmi](https://github.com/wasmi-labs/wasmi) interpreter that ships inside this package as a prebuilt library; see [Plain ABI: one .wasm everywhere](#plain-abi-one-wasm-everywhere). For heavy work on desktop you can opt into [Wasmer](https://wasmer.io) instead. The original wasm-bindgen loader still works on the web, including with the WasmGC (`--wasm`) compiler, and you can plug in your own implementation of the same interface.
 
-See this [Live Example](https://dev-cetera.github.io/df_wasm_interop/). It runs some Rust functions and was compiled with the `--wasm` flag. Here is the[ Source Code](https://github.com/dev-cetera/df_wasm_interop/tree/main/hosted_example).
+See this [Live Example](https://dev-cetera.github.io/df_wasm_interop/). It calls a WebAssembly module (written in Rust) from a Flutter app compiled with the `--wasm` flag. Here is the[ Source Code](https://github.com/dev-cetera/df_wasm_interop/tree/main/hosted_example).
 
 ## Features
 
@@ -32,7 +32,7 @@ See this [Live Example](https://dev-cetera.github.io/df_wasm_interop/). It runs 
 - **Minimal Boilerplate:** A single line in your `index.html` and one function call in Dart is all you need to get started.
 - **Type-Safe: Encourages using dart:** js_interop's static types for robust function calls.
 - **No Manual JS:** A generic, reusable loader script handles the complexities of WASM instantiation.
-- **Multi-Language Support:** Works with any language that compiles to WASM and uses wasm-bindgen (e.g., Rust, C/C++ with Emscripten).
+- **Any Source Language:** `loadWasm` takes any `.wasm` module that follows the [plain ABI](#the-abi), whatever language it was written in. The older web-only loader takes wasm-bindgen output, which comes from Rust.
 
 ## One Interface on Every Platform
 
@@ -53,9 +53,9 @@ abstract interface class InteropModule {
 
 Strings go in and out; encode JSON yourself when you need structured data.
 
-### Web: built in
+### Web: wasm-bindgen modules
 
-Export each function from Rust with a string in and a string out:
+`InteropModule.load` takes a module built with wasm-bindgen, Rust's tool for JavaScript bindings. Export each function with a string in and a string out:
 
 ```rust
 use wasm_bindgen::prelude::*;
@@ -152,7 +152,11 @@ One call to `invoke(name, input)`:
 
 Pointers and lengths are unsigned 32-bit values carried in `i32`s. A zero length may come with any pointer: its bytes are never read, and `df_free` must treat it as a no-op (the host still calls it). If a call traps, the host does not free its input, since the module's state is then undefined; dispose of the module and load it again.
 
-### Rust side
+### Writing a module
+
+Any language works if it can build a `wasm32` module with no imports and the exports above. The package ships a helper for Rust; in another language, write `df_alloc`, `df_free` and each export by hand following the table.
+
+#### In Rust
 
 Copy [`rust/df_wasm_interop_abi.rs`](https://github.com/dev-cetera/df_wasm_interop/blob/main/rust/df_wasm_interop_abi.rs) into your crate's `src/` folder, keeping its file name. It provides `df_alloc`, `df_free` and a `df_export!` macro that wraps any `fn(&str) -> String`:
 
@@ -192,7 +196,7 @@ cargo build --target wasm32-unknown-unknown --release
 
 The helper uses `unsafe` (raw allocation and reading the host's bytes) and `#[unsafe(no_mangle)]` / `#[unsafe(export_name = ...)]`, the Rust 2024 edition spelling. On edition 2021, change those to `#[no_mangle]` and `#[export_name = ...]`. Do not use wasm-bindgen or WASI in this crate: the module must have no imports.
 
-### Dart side
+### Calling it from Dart
 
 ```dart
 final bytes = ...; // the .wasm file's bytes: an asset, a fetch or a file
@@ -203,7 +207,7 @@ module.dispose();
 
 For example, on the web: `(await http.get(Uri.parse('assets/my_module.wasm'))).bodyBytes`; in Flutter: `(await rootBundle.load('assets/my_module.wasm')).buffer.asUint8List()`; in a Dart CLI: `File('my_module.wasm').readAsBytesSync()`.
 
-`invoke` throws an `ArgumentError` for a function the module does not export with the `(i32, i32) -> i64` signature, and a `StateError` after `dispose`, when the function traps (for example a Rust panic) or when it returns invalid UTF-8. `loadWasm` throws an `ArgumentError` for bytes that are not a WebAssembly module, a module that needs imports (naming them) or one without the plain-ABI exports.
+`invoke` throws an `ArgumentError` for a function the module does not export with the `(i32, i32) -> i64` signature, and a `StateError` after `dispose`, when the function traps (for example a panic or an `unreachable` instruction) or when it returns invalid UTF-8. `loadWasm` throws an `ArgumentError` for bytes that are not a WebAssembly module, a module that needs imports (naming them) or one without the plain-ABI exports.
 
 On the web, a trap is caught in a one-line JavaScript wrapper made with `new Function`, because WebAssembly code (including Dart compiled with dart2wasm) cannot catch a trap itself. If your page's Content Security Policy forbids `'unsafe-eval'`, calls go direct instead: traps still become `StateError`s with dart2js, but stop the program with dart2wasm.
 
@@ -248,9 +252,9 @@ The prebuilt libraries live in `native/prebuilt/<os>_<arch>[_simulator]/`, built
 
 Follow these steps to get your WASM module running in your Flutter app.
 
-### Step 1: Create Your WASM Module (Rust Example)
+### Step 1: Create Your WASM Module with wasm-bindgen
 
-First, build your code to a WASM module. Here is a Rust example that matches the Dart API below.
+wasm-bindgen is a Rust tool, so this loader takes modules written in Rust. Here is an example that matches the Dart API below.
 
 `Cargo.toml`
 

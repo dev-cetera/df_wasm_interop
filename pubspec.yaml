@@ -14,12 +14,12 @@
 name: df_wasm_interop
 homepage: https://dev-cetera.com/
 repository: https://github.com/dev-cetera/df_wasm_interop
-description: One string-in, string-out interface for calling Rust from Dart and Flutter. Runs one plain .wasm file on the web and, through Wasmer, on macOS, Linux and Windows, plus a wasm-bindgen web backend.
-version: 0.5.0
+description: Call WebAssembly from Dart and Flutter with one string-in, string-out interface. One plain .wasm file runs on web, macOS, iOS, Android, Linux and Windows, nothing to install.
+version: 0.5.1
 topics:
   - wasm
   - interop
-  - rust
+  - webassembly
   - utility
   - wasm-bindgen
 

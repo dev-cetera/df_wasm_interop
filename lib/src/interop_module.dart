@@ -65,8 +65,8 @@ abstract interface class InteropModule {
   ///
   /// The module must have no imports and must export `memory`,
   /// `df_alloc(len: i32) -> i32`, `df_free(ptr: i32, len: i32)` and, for each
-  /// callable function, `name(ptr: i32, len: i32) -> i64` (see the README
-  /// and `rust/df_wasm_interop_abi.rs`).
+  /// callable function, `name(ptr: i32, len: i32) -> i64` (see the README;
+  /// `rust/df_wasm_interop_abi.rs` writes them for a Rust crate).
   ///
   /// - Web: runs in the browser's own WebAssembly engine. [runtime] and
   ///   [wasmerLibraryPath] are ignored.
@@ -85,7 +85,7 @@ abstract interface class InteropModule {
   /// imports, or lacks a plain-ABI export. [invoke] then throws an
   /// [ArgumentError] for a missing function or one with another signature,
   /// and a [StateError] if the module was disposed, the function trapped
-  /// (for example a Rust panic) or returned invalid UTF-8.
+  /// (for example a panic or `unreachable`) or returned invalid UTF-8.
   static Future<InteropModule> loadWasm(
     Uint8List bytes, {
     WasmRuntime runtime = WasmRuntime.bundled,
