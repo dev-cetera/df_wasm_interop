@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.1]
+
+- docs: describe the package as WebAssembly interop for any source language, not Rust interop
+
+
 ## [0.5.0]
 
 - build: add Linux and Windows prebuilt wasmi runtimes from the Build native runtime workflow
