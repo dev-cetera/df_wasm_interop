@@ -13,8 +13,15 @@
           document.baseURI
         ).href;
 
-        await module.default(absoluteWasmPath);
-        
+        // wasm-bindgen 0.2.93+ takes `{ module_or_path }` and warns about a
+        // bare path; older glue only takes the bare path.
+        const init = module.default;
+        if (init.toString().includes('module_or_path')) {
+          await init({ module_or_path: absoluteWasmPath });
+        } else {
+          await init(absoluteWasmPath);
+        }
+
         this._modules.set(jsPath, module);
         console.log(`Successfully loaded WASM module from: ${absoluteJsPath}`);
 

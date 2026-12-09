@@ -17,7 +17,8 @@ import 'interop_module.dart';
 Future<InteropModule> loadInteropModule({required String jsPath}) {
   throw UnsupportedError(
     'InteropModule.load only works on the web (wasm-bindgen). On this '
-    'platform, implement InteropModule yourself, for example over dart:ffi, '
-    'and select it with a conditional import.',
+    'platform, use InteropModule.loadWasm with a plain-ABI module, or '
+    'implement InteropModule yourself, for example over dart:ffi, and select '
+    'it with a conditional import.',
   );
 }

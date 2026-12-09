@@ -12,8 +12,9 @@
 //.title~
 
 /// One interface for calling Rust (or any other) functions by name, with a
-/// string in and a string out, plus the original wasm-bindgen loader for
-/// Dart and Flutter web apps.
+/// string in and a string out: plain-ABI `.wasm` modules on the web and, via
+/// Wasmer, on macOS, Linux and Windows, plus the original wasm-bindgen loader
+/// for Dart and Flutter web apps.
 library;
 
 export 'src/interop_module.dart';
