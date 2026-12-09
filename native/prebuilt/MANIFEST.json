@@ -7,7 +7,11 @@
     "ios_arm64/libdf_wasm_runtime.dylib": "525eb0cf939b18c470d662a72efbe9cfd45de4e8d5d51f5819c05e14506a7dd5",
     "ios_arm64_simulator/libdf_wasm_runtime.dylib": "353cf277f27b2d022e247bc05569d5791904c52cd9ca6da92f8161bde69aaaab",
     "ios_x64_simulator/libdf_wasm_runtime.dylib": "025855aa4bb28a14de2d3927966f9156fef7eb18bbfccecc4224093591fd6e92",
+    "linux_arm64/libdf_wasm_runtime.so": "c116c505aa8a71bced99c6bf071506a36c9b1b68101b501ae9acf8e67e0b715b",
+    "linux_x64/libdf_wasm_runtime.so": "1423f32625804f985b54ada7530c44f03157bf6350ddbc608e4225fdeeb3c7ad",
     "macos_arm64/libdf_wasm_runtime.dylib": "df23823ff7b80846ba230f126e8dd3b93eebc4f8bdd447de8c2ba43f2f9bb727",
-    "macos_x64/libdf_wasm_runtime.dylib": "d27b32c5a9dc37d39848a6f8453fb5aa1b5494180e38964505610f294fe57d4b"
+    "macos_x64/libdf_wasm_runtime.dylib": "d27b32c5a9dc37d39848a6f8453fb5aa1b5494180e38964505610f294fe57d4b",
+    "windows_arm64/df_wasm_runtime.dll": "953333e061080a13a0ea78fe736668e443b6218cd7bf7181250b21aaac0a653c",
+    "windows_x64/df_wasm_runtime.dll": "79898a5467f173250c201050863ff3d7607011123763875484b95a76bcad58e4"
   }
 }
