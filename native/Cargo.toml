@@ -1,0 +1,26 @@
+[package]
+name = "df_wasm_runtime"
+version = "0.5.0"
+edition = "2024"
+publish = false
+description = "The WebAssembly runtime bundled with df_wasm_interop: the wasmi interpreter's standard wasm-c-api (wasm.h) as one shared library."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+# Pinned: the prebuilt libraries in prebuilt/ and MANIFEST.json name this version.
+wasmi_c_api_impl = "=2.0.5"
+
+# No `panic = "abort"`: wasmi's wasm_func_call catches Rust panics and turns
+# them into traps, which needs unwinding. WebAssembly traps themselves are
+# returned as errors, not panics.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[workspace]

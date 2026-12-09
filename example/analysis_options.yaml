@@ -31,6 +31,12 @@ analyzer:
     strict-raw-types: true
   exclude:
     - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
     # - '**.g.dart'
 
   errors:

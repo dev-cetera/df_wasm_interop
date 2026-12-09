@@ -21,6 +21,7 @@ import 'dart:typed_data';
 
 import 'interop_module.dart';
 import 'plain_abi.dart';
+import 'wasm_runtime.dart';
 
 // ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
 
@@ -125,9 +126,10 @@ final JSFunction? _trapGuard = () {
 // ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
 
 /// Web implementation: compiles and instantiates [bytes] in the browser.
-/// [wasmerLibraryPath] is ignored here.
+/// [runtime] and [wasmerLibraryPath] are ignored here.
 Future<InteropModule> loadPlainWasmModule(
   Uint8List bytes, {
+  required WasmRuntime runtime,
   String? wasmerLibraryPath,
 }) async {
   final module = await _compile(bytes.toJS).toDart;
@@ -168,10 +170,10 @@ final class _BrowserWasmModule implements InteropModule {
     required _Memory memory,
     required JSFunction alloc,
     required JSFunction free,
-  })  : _exports = exports,
-        _memory = memory,
-        _alloc = alloc,
-        _free = free;
+  }) : _exports = exports,
+       _memory = memory,
+       _alloc = alloc,
+       _free = free;
 
   final JSObject _exports;
   final _Memory _memory;
@@ -198,8 +200,8 @@ final class _BrowserWasmModule implements InteropModule {
     final inputLength = inputBytes.length;
     final inputPointer =
         (_call(PlainAbiExport.df_alloc.name, _alloc, inputLength) as JSNumber)
-                .toDartInt &
-            kPlainAbiLow32Mask;
+            .toDartInt &
+        kPlainAbiLow32Mask;
     _memoryView(inputPointer, inputLength).set(inputBytes, 0);
 
     // On a trap the module's state is undefined, so the input is not freed.

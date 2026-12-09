@@ -42,13 +42,15 @@ const _kModuleWithImport = [
 ];
 
 /// Defines the shared tests. [loadFixture] returns the fixture's bytes, and
-/// [load] loads bytes through `InteropModule.loadWasm`.
+/// [load] loads bytes through `InteropModule.loadWasm`. [runtimeLabel] is
+/// added to the group name, e.g. `', Wasmer'`.
 void definePlainAbiTests({
+  String runtimeLabel = '',
   required Future<Uint8List> Function() loadFixture,
   required Future<InteropModule> Function(Uint8List bytes) load,
   Object? skip,
 }) {
-  group('InteropModule.loadWasm (plain ABI)', skip: skip, () {
+  group('InteropModule.loadWasm (plain ABI$runtimeLabel)', skip: skip, () {
     InteropModule? shared;
     Future<InteropModule> module() async =>
         shared ??= await load(await loadFixture());
@@ -77,9 +79,11 @@ void definePlainAbiTests({
 
     test('handles large inputs while memory grows', () async {
       final m = await module();
-      for (var mebibytes = 1;
-          mebibytes <= _kLargeInputMebibytes;
-          mebibytes *= 2) {
+      for (
+        var mebibytes = 1;
+        mebibytes <= _kLargeInputMebibytes;
+        mebibytes *= 2
+      ) {
         final input = 'x' * (mebibytes * _kOneMebibyte);
         final output = m.invoke('echo', input);
         expect(output.length, input.length);
@@ -100,13 +104,15 @@ void definePlainAbiTests({
       expect(() => m.invoke('missing', ''), throwsArgumentError);
     });
 
-    test('exports that are not callable functions throw ArgumentError',
-        () async {
-      final m = await module();
-      expect(() => m.invoke('memory', ''), throwsArgumentError);
-      expect(() => m.invoke('wrong_signature', ''), throwsArgumentError);
-      expect(() => m.invoke('df_alloc', ''), throwsArgumentError);
-    });
+    test(
+      'exports that are not callable functions throw ArgumentError',
+      () async {
+        final m = await module();
+        expect(() => m.invoke('memory', ''), throwsArgumentError);
+        expect(() => m.invoke('wrong_signature', ''), throwsArgumentError);
+        expect(() => m.invoke('df_alloc', ''), throwsArgumentError);
+      },
+    );
 
     test('a trap (Rust panic) throws StateError', () async {
       final m = await load(await loadFixture());

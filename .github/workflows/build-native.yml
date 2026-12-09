@@ -1,0 +1,80 @@
+# Builds the bundled WebAssembly runtime (native/, the wasmi interpreter's
+# wasm-c-api) for Linux and Windows. The Apple and Android libraries are built
+# on a Mac with `bash tool/build_native.sh`.
+#
+# Run it by hand (Actions -> Build native runtime -> Run workflow). Each job
+# uploads one artifact named after its folder; put its file in
+# native/prebuilt/<artifact name>/, run
+# `bash tool/build_native.sh --manifest-only` and commit.
+
+name: Build native runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.folder }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 links against an older glibc (2.35), so the library
+          # loads on more distributions.
+          - folder: linux_x64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            file: libdf_wasm_runtime.so
+          - folder: linux_arm64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            file: libdf_wasm_runtime.so
+          # Static CRT: no Visual C++ redistributable needed on users' PCs.
+          - folder: windows_x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            file: df_wasm_runtime.dll
+            rustflags: -C target-feature=+crt-static
+          - folder: windows_arm64
+            runner: windows-latest
+            target: aarch64-pc-windows-msvc
+            file: df_wasm_runtime.dll
+            rustflags: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add ${{ matrix.target }}
+
+      - name: Build
+        shell: bash
+        working-directory: native
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Copy to native/prebuilt
+        shell: bash
+        run: |
+          mkdir -p native/prebuilt/${{ matrix.folder }}
+          cp native/target/${{ matrix.target }}/release/${{ matrix.file }} \
+            native/prebuilt/${{ matrix.folder }}/${{ matrix.file }}
+          ls -l native/prebuilt/${{ matrix.folder }}
+          if command -v sha256sum >/dev/null; then
+            sha256sum native/prebuilt/${{ matrix.folder }}/${{ matrix.file }}
+          else
+            shasum -a 256 native/prebuilt/${{ matrix.folder }}/${{ matrix.file }}
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.folder }}
+          path: native/prebuilt/${{ matrix.folder }}/${{ matrix.file }}
+          if-no-files-found: error

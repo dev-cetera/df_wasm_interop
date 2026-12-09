@@ -14,10 +14,12 @@
 import 'dart:typed_data';
 
 import 'interop_module.dart';
+import 'wasm_runtime.dart';
 
 /// Fallback for platforms with neither `dart:js_interop` nor `dart:ffi`.
 Future<InteropModule> loadPlainWasmModule(
   Uint8List bytes, {
+  required WasmRuntime runtime,
   String? wasmerLibraryPath,
 }) {
   throw UnsupportedError(

@@ -16,7 +16,9 @@ import 'dart:typed_data';
 import 'load_stub.dart' if (dart.library.js_interop) 'load_web.dart' as impl;
 import 'load_wasm_stub.dart'
     if (dart.library.js_interop) 'load_wasm_web.dart'
-    if (dart.library.ffi) 'load_wasm_native.dart' as plain;
+    if (dart.library.ffi) 'load_wasm_native.dart'
+    as plain;
+import 'wasm_runtime.dart';
 
 /// A loaded module whose functions take one string and return one string.
 ///
@@ -27,7 +29,8 @@ import 'load_wasm_stub.dart'
 ///
 /// - [InteropModule.loadWasm] runs a plain-ABI `.wasm` file (no wasm-bindgen)
 ///   everywhere: in the browser through the WebAssembly JS API, and on
-///   macOS, Linux and Windows through Wasmer's C API.
+///   macOS, iOS, Android, Linux and Windows through a bundled interpreter
+///   (or Wasmer, on request).
 /// - [InteropModule.load] runs a wasm-bindgen module, on the web only.
 ///
 /// You can also implement this interface yourself (for example over
@@ -65,12 +68,18 @@ abstract interface class InteropModule {
   /// callable function, `name(ptr: i32, len: i32) -> i64` (see the README
   /// and `rust/df_wasm_interop_abi.rs`).
   ///
-  /// - Web: runs through the browser's WebAssembly JS API.
-  /// - macOS, Linux, Windows: runs in Wasmer through `dart:ffi`. The library
-  ///   is [wasmerLibraryPath] if given; otherwise `libwasmer` (`wasmer.dll` on
-  ///   Windows) in `$WASMER_DIR/lib`, then in `~/.wasmer/lib`, then wherever
-  ///   the operating system finds it. Throws a [StateError] if none loads.
-  /// - iOS: throws an [UnsupportedError]. Android is untested.
+  /// - Web: runs in the browser's own WebAssembly engine. [runtime] and
+  ///   [wasmerLibraryPath] are ignored.
+  /// - macOS, iOS, Android, Linux, Windows: by default runs in the wasmi
+  ///   interpreter bundled with this package, with nothing to install. Throws
+  ///   a [StateError] naming the missing file if this build has no bundled
+  ///   runtime for the platform.
+  /// - Desktop, opt-in: [WasmRuntime.wasmer] or a [wasmerLibraryPath] runs it
+  ///   in Wasmer, which compiles to machine code and is faster for heavy
+  ///   work. The library is [wasmerLibraryPath] if given; otherwise
+  ///   `libwasmer` (`wasmer.dll` on Windows) in `$WASMER_DIR/lib`, then in
+  ///   `~/.wasmer/lib`, then wherever the operating system finds it. Throws a
+  ///   [StateError] if none loads.
   ///
   /// Throws an [ArgumentError] if the module does not compile, needs
   /// imports, or lacks a plain-ABI export. [invoke] then throws an
@@ -79,10 +88,12 @@ abstract interface class InteropModule {
   /// (for example a Rust panic) or returned invalid UTF-8.
   static Future<InteropModule> loadWasm(
     Uint8List bytes, {
+    WasmRuntime runtime = WasmRuntime.bundled,
     String? wasmerLibraryPath,
   }) {
     return plain.loadPlainWasmModule(
       bytes,
+      runtime: runtime,
       wasmerLibraryPath: wasmerLibraryPath,
     );
   }

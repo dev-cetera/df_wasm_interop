@@ -12,7 +12,8 @@
 //.title~
 
 /// Native implementation of [InteropModule.loadWasm]: runs a plain-ABI
-/// module in Wasmer through its C API (`libwasmer`) and `dart:ffi`.
+/// module through the standard wasm-c-api and `dart:ffi`, in the bundled
+/// wasmi runtime or, on request, in Wasmer (`libwasmer`).
 library;
 
 import 'dart:convert';
@@ -24,7 +25,9 @@ import 'package:ffi/ffi.dart';
 
 import 'interop_module.dart';
 import 'plain_abi.dart';
+import 'prebuilt_layout.dart';
 import 'wasm_c_api_bindings.dart';
+import 'wasm_runtime.dart';
 
 // ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
 
@@ -37,25 +40,76 @@ const _kInstallHint =
     '`curl https://get.wasmer.io -sSfL | sh`), then set WASMER_DIR or pass '
     'wasmerLibraryPath to InteropModule.loadWasm.';
 
-/// Native implementation: loads [bytes] into Wasmer.
+/// Native implementation: loads [bytes] into the bundled runtime, or into
+/// Wasmer if [runtime] is [WasmRuntime.wasmer] or [wasmerLibraryPath] is set.
 Future<InteropModule> loadPlainWasmModule(
   Uint8List bytes, {
+  required WasmRuntime runtime,
   String? wasmerLibraryPath,
 }) async {
-  if (Platform.isIOS) {
-    throw UnsupportedError(
-      'InteropModule.loadWasm does not support iOS: apps may not compile code '
-      'at run time, and Wasmer would need precompiled artifacts there.',
-    );
-  }
-  final bindings = _bindingsFor(wasmerLibraryPath);
+  final useWasmer = wasmerLibraryPath != null || runtime == WasmRuntime.wasmer;
+  final bindings = useWasmer
+      ? _wasmerBindings(wasmerLibraryPath)
+      : _bundledBindings();
   return _WasmCApiModule.instantiate(bindings, bytes);
 }
 
-/// Bindings per library path, so each library is opened and looked up once.
+/// The bundled runtime's bindings once they have resolved.
+WasmCApiBindings? _bundled;
+
+WasmCApiBindings _bundledBindings() {
+  final cached = _bundled;
+  if (cached != null) {
+    return cached;
+  }
+  final bindings = WasmCApiBindings.bundled();
+  // `@Native` externals resolve on first call: try one now, so a missing
+  // asset gives a clear error here rather than in the middle of loading.
+  try {
+    bindings.engineDelete(bindings.engineNew());
+  } on ArgumentError catch (e) {
+    final reason = '${e.message}'.trim();
+    throw StateError(
+      'The bundled WebAssembly runtime is not available in this build: '
+      '${_expectedPrebuilt()} was not bundled ($reason). Build again with '
+      'df_wasm_interop as a dependency so its build hook runs, or pass '
+      'runtime: WasmRuntime.wasmer (or wasmerLibraryPath) to use Wasmer '
+      'instead.',
+    );
+  }
+  return _bundled = bindings;
+}
+
+/// The prebuilt this platform needs, for the error message.
+String _expectedPrebuilt() {
+  final abi = Abi.current();
+  final (os, architecture) = switch (abi) {
+    Abi.androidArm => ('android', 'arm'),
+    Abi.androidArm64 => ('android', 'arm64'),
+    Abi.androidX64 => ('android', 'x64'),
+    Abi.iosArm64 => ('ios', 'arm64'),
+    Abi.iosX64 => ('ios', 'x64'),
+    Abi.linuxArm64 => ('linux', 'arm64'),
+    Abi.linuxX64 => ('linux', 'x64'),
+    Abi.macosArm64 => ('macos', 'arm64'),
+    Abi.macosX64 => ('macos', 'x64'),
+    Abi.windowsArm64 => ('windows', 'arm64'),
+    Abi.windowsX64 => ('windows', 'x64'),
+    _ => ('', ''),
+  };
+  if (os.isEmpty) {
+    return 'a library for $abi (no prebuilt exists for this platform)';
+  }
+  final path = bundledRuntimePath(os, architecture);
+  return os == 'ios'
+      ? '$path (or ${bundledRuntimePath(os, architecture, simulator: true)})'
+      : path;
+}
+
+/// Wasmer bindings per library path, so each library is opened and looked up once.
 final _bindingsCache = <String, WasmCApiBindings>{};
 
-WasmCApiBindings _bindingsFor(String? wasmerLibraryPath) {
+WasmCApiBindings _wasmerBindings(String? wasmerLibraryPath) {
   final candidates = _libraryCandidates(wasmerLibraryPath);
   final failures = <String>[];
   for (final candidate in candidates) {
@@ -70,7 +124,7 @@ WasmCApiBindings _bindingsFor(String? wasmerLibraryPath) {
       failures.add('$candidate (${e.message})');
       continue;
     }
-    return _bindingsCache[candidate] = WasmCApiBindings(library);
+    return _bindingsCache[candidate] = WasmCApiBindings.fromLibrary(library);
   }
   throw StateError(
     'Could not load the Wasmer library (libwasmer). Tried:\n'
@@ -131,16 +185,16 @@ final class _WasmCApiModule implements InteropModule {
     required Pointer<WasmMemory> memory,
     required Pointer<WasmFunc> alloc,
     required Pointer<WasmFunc> free,
-  })  : _bindings = bindings,
-        _engine = engine,
-        _store = store,
-        _module = module,
-        _instance = instance,
-        _externs = externs,
-        _exports = exports,
-        _memory = memory,
-        _alloc = alloc,
-        _free = free;
+  }) : _bindings = bindings,
+       _engine = engine,
+       _store = store,
+       _module = module,
+       _instance = instance,
+       _externs = externs,
+       _exports = exports,
+       _memory = memory,
+       _alloc = alloc,
+       _free = free;
 
   static _WasmCApiModule instantiate(
     WasmCApiBindings bindings,
@@ -294,7 +348,8 @@ final class _WasmCApiModule implements InteropModule {
         for (var i = 0; i < count; i++)
           _readName(
             bindings.exportTypeName(types.ref.data[i].cast<WasmExportType>()),
-          ): externs.ref.data[i].cast<WasmExtern>(),
+          ): externs.ref.data[i]
+              .cast<WasmExtern>(),
       };
     } finally {
       bindings.exportTypeVecDelete(types);

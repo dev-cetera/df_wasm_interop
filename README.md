@@ -9,12 +9,25 @@
 
 ## Summary
 
-One string-in, string-out interface (`InteropModule`) for calling Rust functions from Dart and Flutter. One plain `.wasm` file (no wasm-bindgen) runs in the browser through the WebAssembly JS API and on macOS, Linux and Windows through [Wasmer](https://wasmer.io); see [Plain ABI: one .wasm everywhere](#plain-abi-one-wasm-everywhere). The original wasm-bindgen loader still works on the web, including with the WasmGC (`--wasm`) compiler. The library compiles on every platform, and you can also plug in your own implementation of the same interface.
+**Add `df_wasm_interop` to your `pubspec.yaml` and WebAssembly works on every platform:** web, macOS, iOS, Android, Linux and Windows, with nothing to install, no Rust toolchain and no download at build time.
+
+```yaml
+dependencies:
+  df_wasm_interop: ^0.5.0
+```
+
+```dart
+final module = await InteropModule.loadWasm(wasmBytes);
+print(module.invoke('greet', 'Dart')); // Hello, Dart!
+```
+
+One string-in, string-out interface (`InteropModule`) calls Rust (or any language that compiles to a plain `.wasm`) from Dart and Flutter. The same `.wasm` file runs in the browser's own engine and, natively, in the [wasmi](https://github.com/wasmi-labs/wasmi) interpreter that ships inside this package as a prebuilt library; see [Plain ABI: one .wasm everywhere](#plain-abi-one-wasm-everywhere). For heavy work on desktop you can opt into [Wasmer](https://wasmer.io) instead. The original wasm-bindgen loader still works on the web, including with the WasmGC (`--wasm`) compiler, and you can plug in your own implementation of the same interface.
 
 See this [Live Example](https://dev-cetera.github.io/df_wasm_interop/). It runs some Rust functions and was compiled with the `--wasm` flag. Here is the[ Source Code](https://github.com/dev-cetera/df_wasm_interop/tree/main/hosted_example).
 
 ## Features
 
+- **Zero Setup Everywhere:** `InteropModule.loadWasm` runs one plain `.wasm` file on the web and natively on macOS, iOS, Android, Linux and Windows through a bundled interpreter. Nothing to install.
 - **WasmGC Compatible:** Built from the ground up for `flutter build web --wasm`.
 - **Minimal Boilerplate:** A single line in your `index.html` and one function call in Dart is all you need to get started.
 - **Type-Safe: Encourages using dart:** js_interop's static types for robust function calls.
@@ -32,8 +45,9 @@ abstract interface class InteropModule {
   static Future<InteropModule> load({required String jsPath}); // web only
   static Future<InteropModule> loadWasm(
     Uint8List bytes, {
+    WasmRuntime runtime = WasmRuntime.bundled,
     String? wasmerLibraryPath,
-  }); // web, macOS, Linux, Windows
+  }); // web, macOS, iOS, Android, Linux, Windows
 }
 ```
 
@@ -116,7 +130,7 @@ The older `WasmModule.initialize` API below still works on the web. On other pla
 
 ## Plain ABI: one .wasm everywhere
 
-`InteropModule.loadWasm` runs one `.wasm` file on every supported platform: in the browser through the WebAssembly JS API (no wasm-bindgen glue, no `loader.js`), and natively through Wasmer's C API over `dart:ffi`. The module must follow the plain ABI below. (Wasmer cannot run wasm-bindgen output, which needs JavaScript glue, so this is a separate format.)
+`InteropModule.loadWasm` runs one `.wasm` file on every platform: in the browser through the WebAssembly JS API (no wasm-bindgen glue, no `loader.js`), and natively through the standard WebAssembly C API (`wasm.h`) over `dart:ffi`, served by the bundled wasmi interpreter or, if you ask for it, by Wasmer. The module must follow the plain ABI below. (Native runtimes cannot run wasm-bindgen output, which needs JavaScript glue, so this is a separate format.)
 
 ### The ABI
 
@@ -193,35 +207,42 @@ For example, on the web: `(await http.get(Uri.parse('assets/my_module.wasm'))).b
 
 On the web, a trap is caught in a one-line JavaScript wrapper made with `new Function`, because WebAssembly code (including Dart compiled with dart2wasm) cannot catch a trap itself. If your page's Content Security Policy forbids `'unsafe-eval'`, calls go direct instead: traps still become `StateError`s with dart2js, but stop the program with dart2wasm.
 
-### Where libwasmer comes from (native)
-
-Native platforms need Wasmer's shared library, `libwasmer`. Install Wasmer (see [docs.wasmer.io/install](https://docs.wasmer.io/install)):
-
-```sh
-curl https://get.wasmer.io -sSfL | sh
-```
-
-`loadWasm` looks for the library in this order:
-
-1. `wasmerLibraryPath`, if you pass it (for example a copy you ship with your app);
-2. `$WASMER_DIR/lib/libwasmer.dylib` (macOS), `libwasmer.so` (Linux) or `wasmer.dll` (Windows);
-3. the same file in `~/.wasmer/lib`, the installer's default;
-4. the bare file name, for the operating system's library search.
-
-If none loads, it throws a `StateError` that lists what it tried and how to install Wasmer.
-
 ### Platforms
 
-| Platform | `loadWasm` | Runs through |
+| Platform | Runs in | Setup |
 | --- | --- | --- |
-| Web (dart2js and dart2wasm) | Supported | Browser WebAssembly JS API |
-| macOS | Supported | Wasmer C API (`libwasmer.dylib`) |
-| Linux | Supported | Wasmer C API (`libwasmer.so`) |
-| Windows | Supported | Wasmer C API (`wasmer.dll`) |
-| iOS | Not supported (throws `UnsupportedError`) | Apps cannot compile code at run time; Wasmer would need precompiled artifacts |
-| Android | Untested | Wasmer C API (`libwasmer.so`), if you ship it |
+| Web (dart2js and dart2wasm) | The browser's WebAssembly engine | None |
+| macOS (arm64, x64) | Bundled wasmi interpreter | None |
+| iOS (device arm64; simulator arm64, x64) | Bundled wasmi interpreter (no JIT needed, so App Store safe) | None |
+| Android (arm64-v8a, armeabi-v7a, x86_64) | Bundled wasmi interpreter (16 KB page aligned) | None |
+| Linux (x64, arm64) | Bundled wasmi interpreter | None |
+| Windows (x64, arm64) | Bundled wasmi interpreter | None |
+| macOS, Linux, Windows, opt-in | Wasmer (compiles to machine code: faster for heavy work) | Install Wasmer |
 
-macOS and the web are tested; Linux and Windows use the same code with the platform's library name.
+Tested: web, macOS, the iOS simulator and an Android APK build. Linux and Windows use the same code and their prebuilts come from a CI workflow.
+
+The bundled runtime is a code asset: the package's build hook (`hook/build.dart`) picks the prebuilt library for the platform and architecture being built, and Dart and Flutter bundle it like any native library (a framework on Apple platforms, a `.so` in the APK). It adds about **1.2 MB per architecture** to an app (0.9 MB for Android armeabi-v7a), for example about 3.5 MB to an APK with all three Android ABIs (Android stores native libraries uncompressed so it can load them in place), while from an app bundle each device downloads only its own ABI.
+
+If a build has no bundled runtime for its platform, `loadWasm` throws a `StateError` naming the missing file; you can still use Wasmer there.
+
+### Optional: Wasmer for speed (desktop)
+
+wasmi is an interpreter. For heavy work on desktop you can run the same module in Wasmer, which compiles WebAssembly to machine code:
+
+```dart
+final module = await InteropModule.loadWasm(bytes, runtime: WasmRuntime.wasmer);
+// or, with a library you ship yourself:
+final module = await InteropModule.loadWasm(bytes, wasmerLibraryPath: '/path/to/libwasmer.dylib');
+```
+
+Install Wasmer (see [docs.wasmer.io/install](https://docs.wasmer.io/install)) with `curl https://get.wasmer.io -sSfL | sh`. `loadWasm` looks for its library in this order: `wasmerLibraryPath` if you pass it (which also selects Wasmer); `$WASMER_DIR/lib/libwasmer.dylib` (macOS), `libwasmer.so` (Linux) or `wasmer.dll` (Windows); the same file in `~/.wasmer/lib`; then the bare file name, for the operating system's search. If none loads, it throws a `StateError` that lists what it tried.
+
+### Rebuilding the bundled runtime
+
+The prebuilt libraries live in `native/prebuilt/<os>_<arch>[_simulator]/`, built from the small `native/` crate, which re-exports `wasmi_c_api_impl` (pinned in `native/Cargo.toml`). `native/prebuilt/MANIFEST.json` records the wasmi version and each file's SHA-256.
+
+- Apple and Android, on a Mac with the Rust targets and Android NDK r28 or later: `bash tool/build_native.sh`.
+- Linux and Windows: run the **Build native runtime** workflow (`.github/workflows/build-native.yml`) on GitHub, put each artifact's file in `native/prebuilt/<artifact name>/`, then `bash tool/build_native.sh --manifest-only`.
 
 ## Quick Start Guide (wasm-bindgen, web only)
 

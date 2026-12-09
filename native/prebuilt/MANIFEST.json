@@ -1,0 +1,13 @@
+{
+  "wasmi_c_api_impl": "2.0.5",
+  "files": {
+    "android_arm/libdf_wasm_runtime.so": "2b2619c026332c74a37f095e6fa5349939a3175bd6492e0425ed2e4c3be1b951",
+    "android_arm64/libdf_wasm_runtime.so": "28fd7f93baf44649c8823d145bee2cefdaf6201883f5c8cc15323791f7b936c7",
+    "android_x64/libdf_wasm_runtime.so": "9e9048bbc36ff596ddb5590ecadd8f3bb395fdefe51d1bda7012aadb50d0b11b",
+    "ios_arm64/libdf_wasm_runtime.dylib": "525eb0cf939b18c470d662a72efbe9cfd45de4e8d5d51f5819c05e14506a7dd5",
+    "ios_arm64_simulator/libdf_wasm_runtime.dylib": "353cf277f27b2d022e247bc05569d5791904c52cd9ca6da92f8161bde69aaaab",
+    "ios_x64_simulator/libdf_wasm_runtime.dylib": "025855aa4bb28a14de2d3927966f9156fef7eb18bbfccecc4224093591fd6e92",
+    "macos_arm64/libdf_wasm_runtime.dylib": "df23823ff7b80846ba230f126e8dd3b93eebc4f8bdd447de8c2ba43f2f9bb727",
+    "macos_x64/libdf_wasm_runtime.dylib": "d27b32c5a9dc37d39848a6f8453fb5aa1b5494180e38964505610f294fe57d4b"
+  }
+}
