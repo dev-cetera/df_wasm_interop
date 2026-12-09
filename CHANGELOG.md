@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0]
+
+- Merge remote-tracking branch 'origin/prod'
+
+
 ## [0.3.1]
 
 - docs: remove Discord, point contributors to issues and email
