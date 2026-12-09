@@ -1,5 +1,5 @@
 [![pub](https://img.shields.io/pub/v/df_wasm_interop.svg)](https://pub.dev/packages/df_wasm_interop)
-[![tag](https://img.shields.io/badge/Tag-v0.3.0-purple?logo=github)](https://github.com/dev-cetera/df_wasm_interop/tree/v0.3.0)
+[![tag](https://img.shields.io/badge/Tag-v0.4.0-purple?logo=github)](https://github.com/dev-cetera/df_wasm_interop/tree/v0.4.0)
 [![instagram](https://img.shields.io/badge/Instagram-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/dev_cetera/)
 [![license](https://img.shields.io/badge/License-MIT-blue.svg)](https://raw.githubusercontent.com/dev-cetera/df_wasm_interop/main/LICENSE)
 
@@ -9,7 +9,7 @@
 
 ## Summary
 
-A modern utility to load and use wasm-bindgen modules in Flutter web apps, with support for the WasmGC (--wasm) compiler.
+One string-in, string-out interface (`InteropModule`) for calling Rust functions from Dart and Flutter. On the web it loads a wasm-bindgen module and works with the WasmGC (`--wasm`) compiler. The library compiles on every platform, so on native (macOS, Linux, Windows, iOS, Android) you plug in your own implementation of the same interface and the rest of your app does not change.
 
 See this [Live Example](https://dev-cetera.github.io/df_wasm_interop/). It runs some Rust functions and was compiled with the `--wasm` flag. Here is the[ Source Code](https://github.com/dev-cetera/df_wasm_interop/tree/main/hosted_example).
 
@@ -20,6 +20,95 @@ See this [Live Example](https://dev-cetera.github.io/df_wasm_interop/). It runs 
 - **Type-Safe: Encourages using dart:** js_interop's static types for robust function calls.
 - **No Manual JS:** A generic, reusable loader script handles the complexities of WASM instantiation.
 - **Multi-Language Support:** Works with any language that compiles to WASM and uses wasm-bindgen (e.g., Rust, C/C++ with Emscripten).
+
+## One Interface on Every Platform
+
+`InteropModule` is a small interface:
+
+```dart
+abstract interface class InteropModule {
+  String invoke(String function, String input);
+  void dispose();
+  static Future<InteropModule> load({required String jsPath}); // web only
+}
+```
+
+Strings go in and out; encode JSON yourself when you need structured data.
+
+### Web: built in
+
+Export each function from Rust with a string in and a string out:
+
+```rust
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub fn greet(input: &str) -> String {
+    format!("Hello, {input}!")
+}
+```
+
+Build it with `wasm-pack build --target web`, add `loader.js` to your `index.html` (Step 3 below), then:
+
+```dart
+final module = await InteropModule.load(jsPath: 'assets/my_module/my_module.js');
+print(module.invoke('greet', 'Dart')); // Hello, Dart!
+```
+
+`invoke` throws an `ArgumentError` when the module has no function with that name and a `StateError` when the function does not return a string or the module was disposed.
+
+### Native: bring your own implementation
+
+This package ships no native backend. On the Dart VM and Flutter native targets, `InteropModule.load` throws an `UnsupportedError`; implement the interface yourself, for example over your own `dart:ffi` bindings, a child process or a platform channel, and choose it with a conditional import:
+
+```dart
+// my_module.dart
+import 'package:df_wasm_interop/df_wasm_interop.dart';
+
+import 'my_module_native.dart' if (dart.library.js_interop) 'my_module_web.dart';
+
+Future<InteropModule> loadMyModule() => loadPlatformModule();
+```
+
+```dart
+// my_module_web.dart
+import 'package:df_wasm_interop/df_wasm_interop.dart';
+
+Future<InteropModule> loadPlatformModule() =>
+    InteropModule.load(jsPath: 'assets/my_module/my_module.js');
+```
+
+```dart
+// my_module_native.dart (illustration: a command-line tool that takes the
+// function name and input as arguments and prints the result)
+import 'dart:io';
+
+import 'package:df_wasm_interop/df_wasm_interop.dart';
+
+Future<InteropModule> loadPlatformModule() async => ProcessModule('my_tool');
+
+final class ProcessModule implements InteropModule {
+  ProcessModule(this.executable);
+
+  final String executable;
+
+  @override
+  String invoke(String function, String input) {
+    final result = Process.runSync(executable, [function, input]);
+    if (result.exitCode != 0) {
+      throw ArgumentError.value(function, 'function', '${result.stderr}');
+    }
+    return (result.stdout as String).trimRight();
+  }
+
+  @override
+  void dispose() {}
+}
+```
+
+Your app then calls `loadMyModule()` and `invoke` the same way everywhere.
+
+The older `WasmModule.initialize` API below still works on the web. On other platforms it throws an `UnsupportedError`, and `isLoaderScriptPresent()` returns `false`.
 
 ## Quick Start Guide
 

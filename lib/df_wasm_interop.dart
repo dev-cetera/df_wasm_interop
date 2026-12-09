@@ -11,7 +11,11 @@
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 //.title~
 
-/// A modern utility to load and use wasm-bindgen modules in Flutter web apps, with support for the WasmGC (--wasm) compiler.
+/// One interface for calling Rust (or any other) functions by name, with a
+/// string in and a string out, plus the original wasm-bindgen loader for
+/// Dart and Flutter web apps.
 library;
 
-export 'src/interop.dart';
+export 'src/interop_module.dart';
+export 'src/wasm_module_stub.dart'
+    if (dart.library.js_interop) 'src/wasm_module_web.dart';

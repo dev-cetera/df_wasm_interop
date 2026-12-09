@@ -37,3 +37,7 @@
 /android/app/debug
 /android/app/profile
 /android/app/release
+# Rust.
+**/target/
+test/fixtures/**/pkg/
+test/fixtures/**/Cargo.lock
